@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>บันทึก Order & Defect</title>
+  <style>
+    body { font-family: sans-serif; max-width: 480px; margin: 24px auto; padding: 16px; }
+    textarea { width: 100%; height: 110px; font-size: 18px; padding: 12px; box-sizing: border-box; }
+    button { width: 100%; padding: 14px; font-size: 18px; margin-top: 12px; cursor: pointer; }
+    #status { margin-top: 14px; font-size: 16px; white-space: pre-line; }
+  </style>
+</head>
+<body>
+  <h2>พูดหรือพิมพ์บันทึกข้อมูล</h2>
+  <p>ตัวอย่าง: <i>Order number 1234567, Defect A025 wrinkle</i></p>
+
+  <textarea id="speechInput" placeholder="กดไมค์ที่คีย์บอร์ดมือถือแล้วพูด..."></textarea>
+  <button id="sendBtn" onclick="sendData()">ส่งข้อมูลลงตาราง</button>
+  <div id="status"></div>
+
+  <script>
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbztJGSt4tbr_vtOiBm_4PhH41vIHnLCvXiOqX7DBapqGNZOQSZLgdvx_-Vav2jqvVbkNA/exec";
+
+    async function sendData() {
+      const inputEl = document.getElementById("speechInput");
+      const statusEl = document.getElementById("status");
+      const btnEl = document.getElementById("sendBtn");
+      const text = inputEl.value.trim();
+
+      if (!text) {
+        statusEl.textContent = "กรุณาพูดหรือพิมพ์ข้อความก่อนครับ";
+        return;
+      }
+
+      btnEl.disabled = true;
+      statusEl.textContent = "กำลังบันทึก...";
+
+      try {
+        await fetch(WEB_APP_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ text })
+        });
+
+        statusEl.textContent = "บันทึกเรียบร้อยแล้วครับ";
+        inputEl.value = "";
+        inputEl.focus();
+      } catch (err) {
+        statusEl.textContent = "ส่งข้อมูลไม่สำเร็จ: " + err.message;
+      } finally {
+        btnEl.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
