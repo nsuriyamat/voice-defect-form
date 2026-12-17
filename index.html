@@ -3,56 +3,500 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>บันทึก Order & Defect</title>
+  <title>Voice Defect Logger</title>
   <style>
-    body { font-family: sans-serif; max-width: 480px; margin: 24px auto; padding: 16px; }
-    textarea { width: 100%; height: 110px; font-size: 18px; padding: 12px; box-sizing: border-box; }
-    button { width: 100%; padding: 14px; font-size: 18px; margin-top: 12px; cursor: pointer; }
-    #status { margin-top: 14px; font-size: 16px; white-space: pre-line; }
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 1.4rem;
+      margin: 0 0 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .row:last-child { margin-bottom: 0; }
+    label {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    input[type="text"], select, textarea {
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.95rem;
+    }
+    input[type="text"] { flex: 1; min-width: 240px; }
+    textarea {
+      width: 100%;
+      min-height: 90px;
+      resize: vertical;
+      font-family: inherit;
+    }
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: #06202a;
+    }
+    button.secondary {
+      background: #334155;
+      color: var(--text);
+    }
+    button.ok {
+      background: var(--ok);
+      color: #052e16;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .status {
+      font-size: 0.9rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #0b1220;
+      border: 1px solid var(--border);
+    }
+    .status.live { border-color: var(--ok); color: #86efac; }
+    .status.wait { border-color: var(--warn); color: #fcd34d; }
+    .status.err { border-color: var(--err); color: #fca5a5; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .hint { font-size: 0.85rem; color: var(--muted); }
   </style>
 </head>
 <body>
-  <h2>พูดหรือพิมพ์บันทึกข้อมูล</h2>
-  <p>ตัวอย่าง: <i>Order number 1234567, Defect A025 wrinkle</i></p>
+  <div class="wrap">
+    <h1>บันทึกอาการเสียด้วยเสียง (Voice Defect Logger)</h1>
 
-  <textarea id="speechInput" placeholder="กดไมค์ที่คีย์บอร์ดมือถือแล้วพูด..."></textarea>
-  <button id="sendBtn" onclick="sendData()">ส่งข้อมูลลงตาราง</button>
-  <div id="status"></div>
+    <div class="card">
+      <div class="row">
+        <label for="gasUrl">Apps Script Web App URL:</label>
+        <input id="gasUrl" type="text" placeholder="https://script.google.com/macros/s/xxxxx/exec" />
+      </div>
+      <div class="row">
+        <label for="langSelect">ภาษา:</label>
+        <select id="langSelect">
+          <option value="th-TH" selected>ไทย (th-TH)</option>
+          <option value="en-US">English (en-US)</option>
+        </select>
+
+        <label for="modeSelect">รูปแบบแถวที่ส่ง:</label>
+        <select id="modeSelect">
+          <option value="per_defect" selected>1 แถวต่อ 1 อาการเสีย (แตกแถว)</option>
+          <option value="per_order">1 แถวต่อ 1 ออเดอร์ (รวมอาการ)</option>
+        </select>
+
+        <label for="silenceSec">รอหยุดพูด (วินาที):</label>
+        <select id="silenceSec">
+          <option value="1">1.0 วินาที</option>
+          <option value="1.5" selected>1.5 วินาที</option>
+          <option value="2">2.0 วินาที</option>
+          <option value="3">3.0 วินาที</option>
+        </select>
+
+        <label>
+          <input id="autoSendChk" type="checkbox" checked />
+          ส่งอัตโนมัติเมื่อครบจังหวะ/พูด "จบ"
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <button id="btnStart">เริ่มฟังต่อเนื่อง</button>
+        <button id="btnStop" class="secondary" disabled>หยุดฟัง</button>
+        <button id="btnParse" class="secondary">แยกคำใหม่</button>
+        <button id="btnSend" class="ok">ส่งเข้า Google Sheets</button>
+        <button id="btnClear" class="secondary">ล้างข้อความ</button>
+        <span id="statusBadge" class="status">พร้อมใช้งาน</span>
+      </div>
+
+      <p class="hint">
+        ตัวอย่างคำพูด: <em>"ออร์เดอร์ xxxxxx อาการเสีย ย่นปูน และ สกปรก และ พอง จบ"</em>
+        หรือพูดต่อออเดอร์ใหม่ได้เลยโดยไม่ต้องพูด "จบ"
+      </p>
+
+      <label for="rawText">ข้อความที่พูดได้ (แก้ไขด้วยมือได้ก่อนส่ง):</label>
+      <textarea id="rawText" placeholder="กด 'เริ่มฟังต่อเนื่อง' แล้วพูด..."></textarea>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content: space-between;">
+        <strong>ตัวอย่างข้อมูลที่จะส่งออก</strong>
+        <span id="logMsg" class="hint"></span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Order no</th>
+            <th>Defect / อาการเสีย</th>
+            <th>Raw text</th>
+          </tr>
+        </thead>
+        <tbody id="previewBody">
+          <tr><td colspan="4" class="hint">ยังไม่มีข้อมูลที่แยกได้</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
 
   <script>
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbztJGSt4tbr_vtOiBm_4PhH41vIHnLCvXiOqX7DBapqGNZOQSZLgdvx_-Vav2jqvVbkNA/exec";
+    const els = {
+      gasUrl: document.getElementById("gasUrl"),
+      langSelect: document.getElementById("langSelect"),
+      modeSelect: document.getElementById("modeSelect"),
+      silenceSec: document.getElementById("silenceSec"),
+      autoSendChk: document.getElementById("autoSendChk"),
+      btnStart: document.getElementById("btnStart"),
+      btnStop: document.getElementById("btnStop"),
+      btnParse: document.getElementById("btnParse"),
+      btnSend: document.getElementById("btnSend"),
+      btnClear: document.getElementById("btnClear"),
+      rawText: document.getElementById("rawText"),
+      previewBody: document.getElementById("previewBody"),
+      statusBadge: document.getElementById("statusBadge"),
+      logMsg: document.getElementById("logMsg"),
+    };
 
-    async function sendData() {
-      const inputEl = document.getElementById("speechInput");
-      const statusEl = document.getElementById("status");
-      const btnEl = document.getElementById("sendBtn");
-      const text = inputEl.value.trim();
+    // จำค่า URL และโหมดไว้ในเครื่อง
+    const STORAGE_KEY = "voice_defect_logger_cfg_v1";
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      if (saved.gasUrl) els.gasUrl.value = saved.gasUrl;
+      if (saved.lang) els.langSelect.value = saved.lang;
+      if (saved.mode) els.modeSelect.value = saved.mode;
+      if (saved.silenceSec) els.silenceSec.value = saved.silenceSec;
+      if (typeof saved.autoSend === "boolean") els.autoSendChk.checked = saved.autoSend;
+    } catch (_) {}
 
-      if (!text) {
-        statusEl.textContent = "กรุณาพูดหรือพิมพ์ข้อความก่อนครับ";
+    function saveCfg() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        gasUrl: els.gasUrl.value.trim(),
+        lang: els.langSelect.value,
+        mode: els.modeSelect.value,
+        silenceSec: els.silenceSec.value,
+        autoSend: els.autoSendChk.checked,
+      }));
+    }
+    [els.gasUrl, els.langSelect, els.modeSelect, els.silenceSec, els.autoSendChk].forEach((el) => {
+      el.addEventListener("change", saveCfg);
+    });
+
+    function setStatus(text, type = "") {
+      els.statusBadge.textContent = text;
+      els.statusBadge.className = "status" + (type ? " " + type : "");
+    }
+
+    /**
+     * แยกสตรีมคำพูดตามโครงสร้าง:
+     * (A) เริ่ม: order / order number / commit / ออร์เดอร์ / คอมมิท + D1
+     * (B) เข้าหมวดอาการเสีย: อาการเสีย / defect
+     * (S) คั่นอาการเสีย D2..Dn: และ / , / /
+     * (E) ปิดท้าย: จบ (หากไม่พูดจบ หรือเริ่ม (A) ใหม่ จะตัดรายการอัตโนมัติ)
+     */
+    function parseDefectStream(rawText) {
+      const cleaned = (rawText || "").replace(/\s+/g, " ").trim();
+      if (!cleaned) return [];
+
+      const startRegex = /(order\s*number|order|commit|ออร์เดอร์|คอมมิท)/gi;
+      const matches = [...cleaned.matchAll(startRegex)];
+      if (matches.length === 0) return [];
+
+      const records = [];
+
+      for (let i = 0; i < matches.length; i++) {
+        const startIdx = matches[i].index;
+        const nextIdx = i + 1 < matches.length ? matches[i + 1].index : cleaned.length;
+        let chunk = cleaned.slice(startIdx, nextIdx).trim();
+
+        // ตัดคำปิดท้าย (E) "จบ" ออก (รองรับกรณีมีเครื่องหมายวรรคตอนตามหลังเล็กน้อย)
+        chunk = chunk.replace(/\s*จบ[.!?,]*\s*$/i, "").trim();
+
+        // แยกส่วน Order (D1) กับส่วน Defect (B)
+        const parts = chunk.split(/(อาการเสีย|defect)/i);
+        const orderPart = parts[0] || "";
+        const defectPart = parts.slice(2).join(" ") || "";
+
+        const orderNo = orderPart
+          .replace(/^(order\s*number|order|commit|ออร์เดอร์|คอมมิท)\s*[:\-]?\s*/i, "")
+          .trim();
+
+        // แยกอาการเสียหลายตัวด้วยคำเชื่อม "และ" หรือเครื่องหมายคั่น
+        const defects = defectPart
+          .split(/\s*(?:และ|,|\/)\s*/i)
+          .map((d) => d.trim())
+          .filter(Boolean);
+
+        records.push({
+          orderNo,
+          defects,
+          rawText: chunk,
+        });
+      }
+
+      return records;
+    }
+
+    function buildRowsToSend(records, mode) {
+      const now = new Date();
+      const dateStr = now.toISOString().slice(0, 10); // YYYY-MM-DD
+      const timeStr = now.toTimeString().slice(0, 8); // HH:MM:SS
+
+      const rows = [];
+      for (const rec of records) {
+        if (mode === "per_order") {
+          rows.push({
+            date: dateStr,
+            time: timeStr,
+            orderNo: rec.orderNo,
+            defect: rec.defects.join(", "),
+            rawText: rec.rawText,
+          });
+        } else {
+          const list = rec.defects.length > 0 ? rec.defects : [""];
+          for (const d of list) {
+            rows.push({
+              date: dateStr,
+              time: timeStr,
+              orderNo: rec.orderNo,
+              defect: d,
+              rawText: rec.rawText,
+            });
+          }
+        }
+      }
+      return rows;
+    }
+
+    let currentParsed = [];
+
+    function renderPreview() {
+      currentParsed = parseDefectStream(els.rawText.value);
+      const rows = buildRowsToSend(currentParsed, els.modeSelect.value);
+
+      if (rows.length === 0) {
+        els.previewBody.innerHTML = '<tr><td colspan="4" class="hint">ยังไม่มีข้อมูลที่แยกได้</td></tr>';
         return;
       }
 
-      btnEl.disabled = true;
-      statusEl.textContent = "กำลังบันทึก...";
+      els.previewBody.innerHTML = rows
+        .map((r, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td>${escapeHtml(r.orderNo)}</td>
+            <td>${escapeHtml(r.defect)}</td>
+            <td>${escapeHtml(r.rawText)}</td>
+          </tr>
+        `)
+        .join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    let isSending = false;
+
+    async function sendToGoogleSheets() {
+      const url = els.gasUrl.value.trim();
+      if (!url) {
+        els.logMsg.textContent = "กรุณาใส่ Apps Script Web App URL ก่อนครับ";
+        return;
+      }
+
+      renderPreview();
+      const rows = buildRowsToSend(currentParsed, els.modeSelect.value);
+      if (rows.length === 0 || isSending) return;
+
+      isSending = true;
+      els.btnSend.disabled = true;
+      els.logMsg.textContent = `กำลังส่ง ${rows.length} แถว...`;
 
       try {
-        await fetch(WEB_APP_URL, {
+        await fetch(url, {
           method: "POST",
           mode: "no-cors",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ text })
+          body: JSON.stringify({ rows }),
         });
 
-        statusEl.textContent = "บันทึกเรียบร้อยแล้วครับ";
-        inputEl.value = "";
-        inputEl.focus();
+        els.logMsg.textContent = `ส่งสำเร็จ ${rows.length} แถว (${new Date().toLocaleTimeString("th-TH")})`;
+        // ล้างช่องข้อความหลังส่งเสร็จเพื่อพร้อมรับรายการถัดไป
+        els.rawText.value = "";
+        finalTranscriptAccum = "";
+        renderPreview();
       } catch (err) {
-        statusEl.textContent = "ส่งข้อมูลไม่สำเร็จ: " + err.message;
+        els.logMsg.textContent = "ส่งไม่สำเร็จ: " + err.message;
       } finally {
-        btnEl.disabled = false;
+        isSending = false;
+        els.btnSend.disabled = false;
       }
     }
+
+    // --- SpeechRecognition + ตัวจับเวลาเว้นจังหวะ ---
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let shouldListen = false;
+    let finalTranscriptAccum = "";
+    let silenceTimer = null;
+
+    function clearSilenceTimer() {
+      if (silenceTimer) {
+        clearTimeout(silenceTimer);
+        silenceTimer = null;
+      }
+    }
+
+    function scheduleSilenceAction(hasExplicitEndWord) {
+      clearSilenceTimer();
+      const delayMs = hasExplicitEndWord ? 300 : Number(els.silenceSec.value) * 1000;
+
+      silenceTimer = setTimeout(() => {
+        renderPreview();
+        if (els.autoSendChk.checked && currentParsed.length > 0) {
+          sendToGoogleSheets();
+        }
+      }, delayMs);
+    }
+
+    if (!SpeechRecognition) {
+      setStatus("เบราว์เซอร์ไม่รองรับ SpeechRecognition", "err");
+      els.btnStart.disabled = true;
+    } else {
+      recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onstart = () => {
+        setStatus("กำลังฟังต่อเนื่อง...", "live");
+        els.btnStart.disabled = true;
+        els.btnStop.disabled = false;
+      };
+
+      recognition.onresult = (event) => {
+        let interim = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const txt = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscriptAccum += (finalTranscriptAccum ? " " : "") + txt.trim();
+          } else {
+            interim += txt;
+          }
+        }
+
+        const combined = (finalTranscriptAccum + " " + interim).trim();
+        els.rawText.value = combined;
+        renderPreview();
+
+        const endsWithStopWord = /\bจบ\s*$/i.test(combined);
+        setStatus(endsWithStopWord ? "เจอคำว่า 'จบ' กำลังประมวลผล..." : "รับเสียงอยู่ (รอจังหวะหยุด)...", "wait");
+        scheduleSilenceAction(endsWithStopWord);
+      };
+
+      recognition.onerror = (e) => {
+        setStatus("แจ้งเตือนไมค์: " + e.error, "err");
+      };
+
+      recognition.onend = () => {
+        if (shouldListen) {
+          try {
+            recognition.start();
+          } catch (_) {}
+        } else {
+          setStatus("หยุดฟังแล้ว", "");
+          els.btnStart.disabled = false;
+          els.btnStop.disabled = true;
+        }
+      };
+    }
+
+    els.btnStart.addEventListener("click", () => {
+      if (!recognition) return;
+      saveCfg();
+      shouldListen = true;
+      recognition.lang = els.langSelect.value;
+      try {
+        recognition.start();
+      } catch (_) {}
+    });
+
+    els.btnStop.addEventListener("click", () => {
+      shouldListen = false;
+      clearSilenceTimer();
+      if (recognition) recognition.stop();
+      setStatus("หยุดฟังแล้ว", "");
+      els.btnStart.disabled = false;
+      els.btnStop.disabled = true;
+    });
+
+    els.btnParse.addEventListener("click", renderPreview);
+    els.btnSend.addEventListener("click", sendToGoogleSheets);
+    els.btnClear.addEventListener("click", () => {
+      clearSilenceTimer();
+      finalTranscriptAccum = "";
+      els.rawText.value = "";
+      els.logMsg.textContent = "";
+      renderPreview();
+    });
+    els.rawText.addEventListener("input", () => {
+      finalTranscriptAccum = els.rawText.value;
+      renderPreview();
+    });
   </script>
 </body>
 </html>
